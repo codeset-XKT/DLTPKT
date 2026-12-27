@@ -115,8 +115,19 @@ restores those weights for the final test. [Evaluation](../evaluate.py)
 checks that the saved training graph matches the reconstructed graph.
 AUC and RMSE use probabilities. Accuracy uses a threshold of 0.5.
 
-## Checkpoint Compatibility
+## Released checkpoint
 
-`checkpoints/DLTPKT_statics_best.pth` is a legacy artifact. It uses an older
-model structure and `10` big concepts, while the current training default is
-`5`. Train the current code before running the default evaluation command.
+The [bundled weights](../checkpoints/DLTPKT_statics_best.pth) correspond to
+seed 44, epoch 29, selected by validation AUC on Statics. The model uses
+64-dimensional embeddings, five latent concepts and two propagation steps.
+The checkpoint includes the model state, training seed, epoch, model
+configuration and segment length limits. It contains no optimizer state.
+
+Run the following command from the repository root to evaluate these weights.
+
+```bash
+python evaluate.py --checkpoint checkpoints/DLTPKT_statics_best.pth
+```
+
+By default, training saves new weights in `outputs/`, leaving the released
+checkpoint unchanged.
