@@ -24,7 +24,7 @@ dynamic learning transfer as four connected phases:
 This process-level interpretation chain is complemented by hierarchical
 mastery readouts and ability-difficulty matching for next-response prediction.
 
-## Framework
+## Framework (original illustration)
 
 ![DLTPKT framework](assets/framework.png)
 
@@ -78,12 +78,25 @@ python train.py
 Useful options:
 
 ```bash
-python train.py --device cuda --epochs 200 --batch-size 64
+python train.py --device cuda --epochs 50 --batch-size 32
 python train.py --device cpu --epochs 1 --batch-size 8
 ```
 
-Training writes the best compatible checkpoint and a one-row result table to
-`outputs/`.
+The loader reconstructs the original order of the 331 histories in the two
+bundled files and applies a fixed learner split (seed 714). Training uses
+199 learners, validation uses 66, and testing uses 66. The file names reflect
+the old split. Only training histories contribute to the skill graph and
+spectral initialization. See [architecture notes](docs/architecture.md).
+
+Defaults include 64 embedding dimensions, 5 latent concepts, 2 propagation
+steps, and Adam with learning rate 0.003. The default training seed, 44,
+had the highest validation AUC among seeds 42 through 46 on Statics.
+Use `--seed` to run an individual seed with the same split. Training stops
+after 6 epochs without improvement in validation AUC or after 50 epochs.
+The script restores the best validation checkpoint before evaluating the
+test split and writes the checkpoint and `results.csv` to `outputs/`.
+The legacy checkpoint under `checkpoints/` uses an earlier architecture.
+Run training first to produce compatible weights.
 
 ## Evaluate
 
