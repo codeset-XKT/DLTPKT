@@ -7,26 +7,34 @@ contains the release-oriented main experiment code on the processed
 
 ## Overview
 
-Unlike interpretable knowledge tracing methods that mainly explain why a
-prediction is made at a specific decision moment, DLTPKT focuses on how the
-learner's cognitive states evolve throughout continuous learning. It models
-dynamic learning transfer as four connected phases:
+DLTPKT traces how a response changes estimated mastery and how that change
+propagates to related skills. It maintains knowledge states and transfer
+states at two levels, skills and latent big concepts.
 
-- **Perception:** identifies local transfer clues from interaction-triggered
-  cognitive changes.
-- **Induction:** consolidates these clues into dynamic transfer capabilities at
-  the skill layer and the latent big-concept layer.
-- **Transfer:** models the propagation, aggregation, and radiation of knowledge
-  states along hierarchical structures.
-- **Adjustment:** adaptively updates cognitive states using interaction
-  feedback and time-aware forgetting effects.
+## Framework
 
-This process-level interpretation chain is complemented by hierarchical
-mastery readouts and ability-difficulty matching for next-response prediction.
+![DLTPKT architecture with two representation levels, four transfer phases and the prediction head](assets/framework.png)
 
-## Framework (original illustration)
+The skill graph is initialized from adjacent interactions in the training
+histories. Spectral clustering initializes the skill-to-concept assignments.
+Both the graph and the assignments are optimized during training.
 
-![DLTPKT framework](assets/framework.png)
+1. **Perception** compares the skill and concept contexts before and after
+   the current response to identify local transfer cues.
+2. **Induction** integrates those cues into the transfer states and computes
+   directed transfer coefficients at both levels.
+3. **Transfer** weights the learned structure by the current coefficients,
+   propagates knowledge states, and uses a gate to blend concept information
+   back into the skill states.
+4. **Adjustment** applies time-aware forgetting and incorporates the next
+   response. The resulting pair of states supplies the next perception step.
+
+After transfer and before observing the next response, the model predicts
+correctness by matching estimated ability to item difficulty. Pass
+`return_details=True` to the model to inspect skill and concept mastery,
+the mastery and residual contributions to ability, and item difficulty.
+The [architecture notes](docs/architecture.md) describe the update order,
+graph constraints and returned tensors.
 
 ## Repository Structure
 
@@ -66,8 +74,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Install a CUDA-enabled PyTorch build for GPU training. The training script
-defaults to CUDA; pass `--device cpu` when running without a GPU.
+Install a CUDA-enabled PyTorch build for GPU training. For CPU training,
+pass `--device cpu` to the training script.
 
 ## Train
 
@@ -75,18 +83,18 @@ defaults to CUDA; pass `--device cpu` when running without a GPU.
 python train.py
 ```
 
-Useful options:
+To specify the training seed or run a one-epoch CPU check, use
 
 ```bash
-python train.py --device cuda --epochs 50 --batch-size 32
-python train.py --device cpu --epochs 1 --batch-size 8
+python train.py --device cuda --seed 44
+python train.py --device cpu --epochs 1 --batch-size 8 --output-dir outputs/smoke
 ```
 
 The loader reconstructs the original order of the 331 histories in the two
 bundled files and applies a fixed learner split (seed 714). Training uses
 199 learners, validation uses 66, and testing uses 66. The file names reflect
 the old split. Only training histories contribute to the skill graph and
-spectral initialization. See [architecture notes](docs/architecture.md).
+spectral initialization.
 
 Defaults include 64 embedding dimensions, 5 latent concepts, 2 propagation
 steps, and Adam with learning rate 0.003. The default training seed, 44,
