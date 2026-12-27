@@ -1,47 +1,30 @@
-"""Evaluation metrics used by the DLTPKT Statics experiment."""
+"""Metrics on unpadded next-response targets."""
 
-from __future__ import annotations
-
-from typing import Dict
-
+import numpy as np
 import torch
+from sklearn.metrics import roc_auc_score
+
+from .data import iter_data
 
 
-def binary_metrics(labels: torch.Tensor, scores: torch.Tensor) -> Dict[str, float]:
-    """Compute AUC, accuracy, and the thresholded RMSE used in the paper code."""
-
-    labels = labels.float().cpu().view(-1)
-    scores = scores.float().cpu().view(-1)
-    predictions = (scores >= 0.5).float()
+def binary_metrics(labels, scores):
+    y = np.asarray(labels, dtype=np.float64)
+    p = np.asarray(scores, dtype=np.float64)
     return {
-        "auc": _roc_auc(labels, scores),
-        "acc": float((predictions == labels).float().mean().item()),
-        "rmse": float(torch.sqrt(torch.mean((labels - predictions) ** 2)).item()),
+        "auc": float(roc_auc_score(y, p)),
+        "acc": float(np.mean((p >= 0.5) == y)),
+        "rmse": float(np.sqrt(np.mean((p - y) ** 2))),
+        "n": len(p),
     }
 
 
-def _roc_auc(labels: torch.Tensor, scores: torch.Tensor) -> float:
-    """Compute binary ROC AUC with average ranks for tied scores."""
-
-    positives = int((labels == 1).sum().item())
-    negatives = int((labels == 0).sum().item())
-    if positives == 0 or negatives == 0:
-        raise ValueError("ROC AUC requires both positive and negative examples")
-
-    order = torch.argsort(scores)
-    sorted_scores = scores[order]
-    sorted_labels = labels[order]
-    _, counts = torch.unique_consecutive(sorted_scores, return_counts=True)
-
-    positive_rank_sum = 0.0
-    start_rank = 1
-    start_index = 0
-    for count in counts.tolist():
-        end_rank = start_rank + count - 1
-        average_rank = (start_rank + end_rank) / 2.0
-        positive_count = float(sorted_labels[start_index : start_index + count].sum().item())
-        positive_rank_sum += average_rank * positive_count
-        start_rank = end_rank + 1
-        start_index += count
-
-    return (positive_rank_sum - positives * (positives + 1) / 2.0) / (positives * negatives)
+@torch.no_grad()
+def evaluate(model, split, batch_size):
+    model.eval()
+    labels, scores = [], []
+    device = model.ques_embed.device
+    for x, y, mask in iter_data(split, batch_size):
+        p = model(*(v.to(device) for v in x))
+        labels.append(y[mask])
+        scores.append(p[mask.to(device)].cpu())
+    return binary_metrics(torch.cat(labels).numpy(), torch.cat(scores).numpy())
